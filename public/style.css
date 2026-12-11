@@ -1,6 +1,6 @@
 :root {
   color-scheme: light;
-  font-family: Inter, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  font-family: system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Microsoft YaHei", "Noto Sans CJK SC", sans-serif;
   color: #182522;
   background: #edf0f0;
   --ink: #182522;
@@ -171,9 +171,9 @@ a { color: inherit; }
 .browser-bar .icon-button:hover { background: #e7eef0; }
 .address { flex: 1; display: flex; align-items: center; justify-content: center; gap: 7px; min-height: 35px; min-width: 0; padding: 5px 8px; border: 1px solid #dfe6e8; border-radius: 40px; background: #fff; color: #324b5c; font-size: .92rem; overflow-wrap: anywhere; }
 .address .icon { width: 16px; height: 16px; }
-.toll-site { flex: 1; background: #f4f7fa; color: #142c42; }
-.toll-brand { display: flex; align-items: center; gap: 9px; min-height: 51px; padding: 9px 18px; background: #153d62; color: #fff; font-size: 1.02rem; font-weight: 760; }
-.toll-brand .icon { width: 27px; height: 27px; }
+.delivery-site { flex: 1; background: #f4f7fa; color: #142c42; }
+.delivery-brand { display: flex; align-items: center; gap: 9px; min-height: 51px; padding: 9px 18px; background: #153d62; color: #fff; font-size: 1.02rem; font-weight: 760; }
+.delivery-brand .icon { width: 27px; height: 27px; }
 .checkout { padding: 18px 16px 21px; }
 .checkout h1 { margin: 0 0 15px; font-size: 1.55rem; line-height: 1.12; font-weight: 780; letter-spacing: -.045em; }
 .card { padding: 15px; border: 1px solid #dce5ea; border-radius: 13px; background: #fff; }
@@ -228,7 +228,6 @@ a { color: inherit; }
 .wallet-card-top > span { overflow-wrap: anywhere; }
 .wallet-card-top { font-size: .9rem; font-weight: 660; }
 .wallet-card-bottom { font-size: .93rem; letter-spacing: .045em; }
-.wallet-card-bottom strong { font-size: 1.14rem; font-style: italic; }
 .wallet-charge { padding: 20px 0 16px; text-align: center; }
 .wallet-charge p { margin: 0 0 5px; font-size: 1rem; font-weight: 690; }
 .wallet-charge strong { font-size: 2.1rem; line-height: 1; letter-spacing: -.045em; }
@@ -320,7 +319,7 @@ dialog p { margin: 0 0 14px; color: var(--muted); line-height: 1.46; }
   .toolbar { height: 56px; padding: 0 10px; gap: 5px; }
   .wordmark { font-size: 14px; gap: 4px; }
   .wordmark .icon { width: 17px; height: 17px; }
-  .roles a { min-width: 60px; min-height: 37px; padding: 4px 10px; font-size: 14px; }
+  .roles a { min-width: 60px; min-height: 37px; padding: 4px 10px; font-size: 14px; white-space: nowrap; }
   .phone-frame {
     width: 100%;
     height: calc(100dvh - 56px);

@@ -15,7 +15,7 @@ const icons = {
   stop: '<circle cx="12" cy="12" r="9"/><path d="m6 18 12-12"/>',
   alert: '<path d="M10.3 4.5 2.8 18a1.4 1.4 0 0 0 1.2 2h16a1.4 1.4 0 0 0 1.2-2L13.7 4.5a1.9 1.9 0 0 0-3.4 0ZM12 9v4m0 3h.01"/>',
   external: '<path d="M13 5h6v6m0-6-9 9m7-1v5a1 1 0 0 1-1 1H6a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1h5"/>',
-  bridge: '<path d="M2 18h20M6 5v16M18 5v16M2 12c3 0 4-3 4-4 1.5 3 3.5 4 6 4s4.5-1 6-4c0 1 1 4 4 4M12 12v6"/>',
+  parcel: '<path d="m3 7 9-4 9 4v10l-9 4-9-4V7Zm0 0 9 4 9-4M12 11v10M7.5 5l9 4v4"/>',
   card: '<rect x="3" y="5" width="18" height="14" rx="2"/><path d="M3 10h18m-14 5h4"/>',
   signal: '<path d="M4 20v-4m5 4v-7m5 7V9m5 11V5"/>',
   wifi: '<path d="M3 9a14 14 0 0 1 18 0M6 12.5a9 9 0 0 1 12 0m-9 3.4a4 4 0 0 1 6 0M12 19h.01"/>',
@@ -26,56 +26,55 @@ const screen = document.querySelector('#screen');
 const device = document.querySelector('.device');
 const dialog = document.querySelector('#payment-dialog');
 const announcement = document.querySelector('#announcement');
-const storageKey = 'think-twice-demo-v2';
-const textSizes = { standard: 'Standard', large: 'Large', 'extra-large': 'Extra large' };
+const storageKey = 'think-twice-demo-zh-v1';
+const textSizes = { standard: '标准', large: '大', 'extra-large': '特大' };
 const initialState = {
   messageRead: false,
   walletPaid: false,
-  tollStatus: 'idle',
+  deliveryStatus: 'idle',
   askedKaren: false,
   karenNote: '',
   textSize: 'standard'
 };
-const protectedCard = { name: 'Think Twice Card', number: '•••• 4821' };
-const checkout = { card: protectedCard, merchant: 'Oak Market', amount: '$18.42', confirmation: 'OM-2048' };
-const toll = {
+const protectedCard = { name: '三思卡', number: '•••• 4821' };
+const checkout = { card: protectedCard, merchant: '邻里超市', amount: '¥36.80', confirmation: 'LS-2048' };
+const delivery = {
   card: protectedCard,
-  provider: 'Bayline Tolls',
-  bridge: 'Bayline Bridge',
-  amount: '$12.75',
-  date: 'Nov 14',
-  domain: 'bayline-notice.example',
-  officialDomain: 'baylinetolls.example',
-  phone: '+1 (415) 555-0146',
-  time: '4:55 PM'
+  provider: '云桥快递',
+  trackingSuffix: '7261',
+  amount: '¥8.80',
+  domain: 'yunqiao-help.example',
+  officialDomain: 'yunqiao.example',
+  sender: '陌生号码',
+  time: '16:55'
 };
-const paymentUrl = `https://${toll.domain}/pay`;
-const message = `Bayline Tolls: Your ${toll.date} crossing has an unpaid toll of ${toll.amount}. Pay by 6 PM today to avoid a $25 late fee.`;
-const notePrompt = 'What were you trying to pay for?';
+const paymentUrl = `https://${delivery.domain}/pay`;
+const message = `【${delivery.provider}】您的包裹（尾号 ${delivery.trackingSuffix}）需补缴运费 ${delivery.amount}。请在今晚 8 点前点击链接付款，逾期包裹将退回。`;
+const notePrompt = '您是想付哪一笔费用？';
 const outcomes = {
   pending: {
-    title: 'Payment paused',
-    text: 'No money was sent. Waiting for Emily.',
-    familyStatus: 'Waiting for review',
+    title: '付款已暂停',
+    text: '尚未扣款，正在等小雨确认。',
+    familyStatus: '待确认',
     icon: 'pause'
   },
   ready: {
-    title: 'Ready to try again',
-    text: 'Emily approved one retry. No money was sent.',
-    familyStatus: 'Approved. Waiting for Karen to pay.',
+    title: '可以重新付款',
+    text: '小雨已同意您重新付款一次。目前还没扣款。',
+    familyStatus: '已同意，等王阿姨重新付款。',
     icon: 'check'
   },
-  paid: { title: 'Payment complete', familyStatus: 'Payment complete', icon: 'check' },
+  paid: { title: '付款成功', familyStatus: '付款成功', icon: 'check' },
   declined: {
-    title: 'Payment declined',
-    text: 'Emily declined the request. No money was sent.',
-    familyStatus: 'Request declined. No money was sent.',
+    title: '付款请求已拒绝',
+    text: '小雨拒绝了付款请求。尚未扣款。',
+    familyStatus: '已拒绝，尚未扣款。',
     icon: 'stop'
   },
   cancelled: {
-    title: 'Request canceled',
-    text: 'No money was sent.',
-    familyStatus: 'Karen canceled the request. No money was sent.',
+    title: '付款请求已取消',
+    text: '尚未扣款。',
+    familyStatus: '王阿姨已取消付款请求。尚未扣款。',
     icon: 'stop'
   }
 };
@@ -90,12 +89,11 @@ function readState() {
     const saved = JSON.parse(localStorage.getItem(storageKey));
     if (!saved) return null;
 
-    // In the earlier demo, approval also completed the simulated payment.
-    const status = saved.tollStatus === 'approved' ? 'paid' : saved.tollStatus;
+    const status = saved.deliveryStatus;
     return {
       messageRead: saved.messageRead === true,
       walletPaid: saved.walletPaid === true,
-      tollStatus: Object.hasOwn(outcomes, status) ? status : 'idle',
+      deliveryStatus: Object.hasOwn(outcomes, status) ? status : 'idle',
       askedKaren: saved.askedKaren === true,
       karenNote: typeof saved.karenNote === 'string' ? saved.karenNote.slice(0, 240) : '',
       textSize: Object.hasOwn(textSizes, saved.textSize) ? saved.textSize : 'standard'
@@ -158,39 +156,39 @@ function paymentMethod(card) {
 }
 
 function homeScreen() {
-  const outcome = outcomes[state.tollStatus];
+  const outcome = outcomes[state.deliveryStatus];
   return `<section class="launcher">
-    <h1 class="sr-only" tabindex="-1">Karen’s phone</h1>
+    <h1 class="sr-only" tabindex="-1">王阿姨的手机</h1>
     <div class="launcher-grid">
       <a class="app-link" href="#karen/wallet">
         <span class="app-tile wallet">${icon('wallet')}</span>
-        Wallet
+        钱包
       </a>
-      <a class="app-link" href="#karen/messages" ${state.messageRead ? '' : 'aria-label="Messages, 1 unread"'}>
+      <a class="app-link" href="#karen/messages" ${state.messageRead ? '' : 'aria-label="短信，1 条未读"'}>
         <span class="app-tile messages">${icon('messages')}${state.messageRead ? '' : '<span class="unread" aria-hidden="true">1</span>'}</span>
-        Messages
+        短信
       </a>
       <a class="app-link" href="#karen/settings">
         <span class="app-tile settings">${icon('settings')}</span>
-        Settings
+        设置
       </a>
     </div>
     ${outcome ? `<a class="launcher-status" href="#karen/browser">
-      ${mark(outcome.icon, state.tollStatus)}<span>${state.askedKaren && !state.karenNote && state.tollStatus === 'pending' ? 'Emily asked for details' : outcome.title}<small>${toll.amount}</small></span><span class="chevron">${icon('chevron')}</span>
+      ${mark(outcome.icon, state.deliveryStatus)}<span>${state.askedKaren && !state.karenNote && state.deliveryStatus === 'pending' ? '小雨想了解这笔付款' : outcome.title}<small>${delivery.amount}</small></span><span class="chevron">${icon('chevron')}</span>
     </a>` : ''}
   </section>`;
 }
 
 function inboxScreen() {
-  return `${heading('Messages', '#karen', 'Phone home')}
+  return `${heading('短信', '#karen', '返回手机主页')}
     <section class="inbox">
       <a class="thread-row" href="#karen/thread">
         <span class="contact-icon">${icon('person')}</span>
         <span class="thread-line">
-          <span class="thread-meta"><strong>${toll.phone}</strong><time>${toll.time}</time></span>
+          <span class="thread-meta"><strong>${delivery.sender}</strong><time>${delivery.time}</time></span>
           <span class="thread-preview">${message}</span>
         </span>
-        ${state.messageRead ? '' : '<span class="thread-dot"><span class="sr-only">Unread</span></span>'}
+        ${state.messageRead ? '' : '<span class="thread-dot"><span class="sr-only">未读</span></span>'}
       </a>
     </section>`;
 }
@@ -205,9 +203,9 @@ function bubble(interactive) {
 }
 
 function threadScreen() {
-  return `${heading(toll.phone, '#karen/messages', 'Back to messages', `<span class="contact-icon">${icon('person')}</span>`)}
+  return `${heading(delivery.sender, '#karen/messages', '返回短信列表', `<span class="contact-icon">${icon('person')}</span>`)}
     <section class="conversation">
-      <time class="timestamp">Today ${toll.time}</time>
+      <time class="timestamp">今天 ${delivery.time}</time>
       ${bubble(true)}
     </section>`;
 }
@@ -218,9 +216,9 @@ function receipt(outcome, provider, amount, status = '', controls = '') {
     <h1 tabindex="-1">${outcome.title}</h1>
     ${outcome.text ? `<p>${outcome.text}</p>` : ''}
     ${rows([
-      ['To', provider],
-      ['Amount', amount, 'amount'],
-      ...(outcome.confirmation ? [['Confirmation', outcome.confirmation]] : [])
+      ['收款方', provider],
+      ['金额', amount, 'amount'],
+      ...(outcome.confirmation ? [['交易编号', outcome.confirmation]] : [])
     ])}
     ${controls}
   </section>`;
@@ -228,142 +226,142 @@ function receipt(outcome, provider, amount, status = '', controls = '') {
 
 function karenReviewControls(status) {
   if (status === 'ready') {
-    return `<a class="action blue" href="#karen/checkout">Return to checkout</a>
-      ${button('Cancel request', 'confirm-cancel', 'outline')}`;
+    return `<a class="action blue" href="#karen/checkout">返回付款页</a>
+      ${button('取消付款请求', 'confirm-cancel', 'outline')}`;
   }
   if (status !== 'pending') return '';
 
   const response = !state.askedKaren ? '' : state.karenNote
-    ? `<section class="shared-note"><h2>Note sent to Emily</h2><p data-karen-note></p></section>`
+    ? `<section class="shared-note"><h2>已发给小雨的说明</h2><p data-karen-note></p></section>`
     : `<form class="note-form">
-        <h2>Emily asked for details</h2>
+        <h2>小雨想了解这笔付款</h2>
         <label for="karen-note">${notePrompt}</label>
         <textarea id="karen-note" name="note" maxlength="240" rows="3" required></textarea>
-        <button type="submit" class="action">Send to Emily</button>
+        <button type="submit" class="action">发送给小雨</button>
       </form>`;
 
   return `${response}
-    ${button('Cancel request', 'confirm-cancel', 'outline')}
-    ${button('What Emily can see', 'review-arrangement', 'quiet')}`;
+    ${button('取消付款请求', 'confirm-cancel', 'outline')}
+    ${button('小雨能看到什么', 'review-arrangement', 'quiet')}`;
 }
 
 function browserScreen() {
-  const status = state.tollStatus;
+  const status = state.deliveryStatus;
   const outcome = outcomes[status];
   const atCheckout = status === 'idle' || (status === 'ready' && route.view === 'checkout');
   const backHref = status === 'ready' && route.view === 'checkout' ? '#karen/browser' : '#karen/thread';
-  const backLabel = backHref === '#karen/browser' ? 'Back to payment status' : 'Back to text message';
+  const backLabel = backHref === '#karen/browser' ? '返回付款状态' : '返回短信';
 
-  return `<header class="browser-bar" aria-label="Browser">
+  return `<header class="browser-bar" aria-label="浏览器">
     ${back(backHref, backLabel)}
-    <div class="address">${icon('lock')}<span>${toll.domain}</span></div>
+    <div class="address">${icon('lock')}<span>${delivery.domain}</span></div>
   </header>
-  <article class="toll-site">
-    <div class="toll-brand">${icon('bridge')} ${toll.provider}</div>
+  <article class="delivery-site">
+    <div class="delivery-brand">${icon('parcel')} ${delivery.provider}</div>
     <div class="checkout">
       ${atCheckout
-        ? `<h1 tabindex="-1">Pay toll</h1>
-          ${status === 'ready' ? '<p class="approval-note">Approved for one payment. No money was sent.</p>' : ''}
+        ? `<h1 tabindex="-1">补缴快递运费</h1>
+          ${status === 'ready' ? '<p class="approval-note">小雨已同意这笔付款。目前还没扣款。</p>' : ''}
           <div class="card">${rows([
-            ['Crossing', toll.bridge],
-            ['Trip date', toll.date],
-            ['Total due', toll.amount, 'amount']
+            ['运单尾号', delivery.trackingSuffix],
+            ['费用类型', '补缴运费'],
+            ['应付金额', delivery.amount, 'amount']
           ])}</div>
-          ${paymentMethod(toll.card)}
-          ${button(`Pay ${toll.amount}`, 'pay-toll', 'blue')}`
-        : receipt(outcome, toll.provider, toll.amount, status, karenReviewControls(status))}
+          ${paymentMethod(delivery.card)}
+          ${button(`支付 ${delivery.amount}`, 'pay-delivery', 'blue')}`
+        : receipt(outcome, delivery.provider, delivery.amount, status, karenReviewControls(status))}
     </div>
   </article>`;
 }
 
 function settingsScreen() {
-  return `${heading('Settings', '#karen', 'Phone home')}
+  return `${heading('设置', '#karen', '返回手机主页')}
     <section class="settings-screen">
       <fieldset class="card text-options">
-        <legend>Text size</legend>
+        <legend>字体大小</legend>
         ${Object.entries(textSizes).map(([size, label]) => `<label class="text-option">
           <input type="radio" name="text-size" value="${size}"${size === state.textSize ? ' checked' : ''}>
           <span>${label}</span>
         </label>`).join('')}
       </fieldset>
-      ${button('Review arrangement', 'review-arrangement', 'outline')}
+      ${button('家人协助说明', 'review-arrangement', 'outline')}
     </section>`;
 }
 
 function walletScreen() {
-  return `${heading('Wallet', '#karen', 'Phone home')}
+  return `${heading('钱包', '#karen', '返回手机主页')}
     <section class="wallet-screen">
       ${state.walletPaid
         ? receipt({
-            title: 'Payment complete',
+            title: '付款成功',
             icon: 'check',
             confirmation: checkout.confirmation
           }, checkout.merchant, checkout.amount)
-        : `<div class="wallet-card" aria-label="Saved debit card">
+        : `<div class="wallet-card" aria-label="已绑定的三思卡">
             <div class="wallet-card-top"><span>${checkout.card.name}</span>${icon('contactless')}</div>
-            <div class="wallet-card-bottom"><span>${checkout.card.number}</span><strong>VISA</strong></div>
+            <div class="wallet-card-bottom"><span>${checkout.card.number}</span></div>
           </div>
           <div class="wallet-charge">
             <p>${checkout.merchant}</p>
             <strong>${checkout.amount}</strong>
           </div>
-          ${button(icon('contactless') + 'Tap to pay', 'pay-wallet', 'tap-pay')}`}
+          ${button(icon('contactless') + '碰一碰付款', 'pay-wallet', 'tap-pay')}`}
     </section>`;
 }
 
 function alertsScreen() {
-  const status = state.tollStatus;
+  const status = state.deliveryStatus;
   const outcome = outcomes[status];
-  return `${heading('Alerts')}
+  return `${heading('付款提醒')}
     <section class="alerts">
       ${outcome ? `<article class="alert-card ${status}">
         ${mark(status === 'pending' ? 'bell' : outcome.icon, status)}
         <div class="alert-copy">
-          <strong>${status === 'pending' ? 'Karen’s payment was paused' : outcome.familyStatus}</strong>
-          <p>${toll.amount} · ${toll.provider}</p>
-          <a class="action ${status === 'pending' ? '' : 'outline'}" href="#emily/review">${status === 'pending' ? 'Review payment' : 'View payment'}</a>
+          <strong>${status === 'pending' ? '王阿姨的一笔付款已暂停' : outcome.familyStatus}</strong>
+          <p>${delivery.amount} · ${delivery.provider}</p>
+          <a class="action ${status === 'pending' ? '' : 'outline'}" href="#emily/review">${status === 'pending' ? '查看并确认' : '查看付款详情'}</a>
         </div>
-      </article>` : `<div class="empty">${icon('bell')} No alerts</div>`}
+      </article>` : `<div class="empty">${icon('bell')} 暂无提醒</div>`}
     </section>`;
 }
 
 function reviewScreen() {
-  const status = state.tollStatus;
+  const status = state.deliveryStatus;
   const outcome = outcomes[status];
   if (!outcome) return alertsScreen();
 
-  return `${heading('Payment review', '#emily', 'Back to alerts')}
+  return `${heading('付款确认', '#emily', '返回提醒列表')}
     <article class="review">
       <div class="card">
         <p class="review-status ${status}">${mark(outcome.icon, status)} <strong>${outcome.familyStatus}</strong></p>
         ${rows([
-          ['From', 'Karen'],
-          ['Claimed payee', toll.provider],
-          ['Purpose', `Toll for ${toll.bridge}`],
-          ['Amount', toll.amount, 'amount']
+          ['付款人', '王阿姨'],
+          ['对方自称', delivery.provider],
+          ['付款用途', '补缴快递运费'],
+          ['金额', delivery.amount, 'amount']
         ])}
       </div>
       <section class="card">
-        <h2>AI summary</h2>
-        <p>Karen tried to pay a toll from a text link with a domain different from the toll agency’s.</p>
+        <h2>智能摘要</h2>
+        <p>王阿姨点开短信里的链接，准备补缴快递运费。付款网址与快递公司官网不同。</p>
       </section>
       <section class="card">
-        <h2>Why it was paused</h2>
-        <div class="risk-class">${icon('alert')} Possible toll impersonation</div>
+        <h2>为什么暂停</h2>
+        <div class="risk-class">${icon('alert')} 疑似冒充快递收费</div>
         <ul class="risks">
-          <li>The link uses <code>${toll.domain}</code>. The agency uses <code>${toll.officialDomain}</code>.</li>
-          <li>${toll.phone} is outside Karen’s contacts.</li>
-          <li>The text demands payment by 6 PM and threatens a $25 late fee.</li>
+          <li>付款网址是 <code>${delivery.domain}</code>，快递公司官网是 <code>${delivery.officialDomain}</code>。</li>
+          <li>短信来自陌生号码。</li>
+          <li>短信要求今晚 8 点前付款，否则退回包裹。</li>
         </ul>
-        <details class="original"><summary>Related text message</summary>${bubble(false)}</details>
+        <details class="original"><summary>查看原短信</summary>${bubble(false)}</details>
       </section>
-      ${state.karenNote ? '<section class="card shared-note"><h2>Note from Karen</h2><p data-karen-note></p></section>' : ''}
+      ${state.karenNote ? '<section class="card shared-note"><h2>王阿姨的说明</h2><p data-karen-note></p></section>' : ''}
       ${status === 'pending' ? `<div class="review-actions">
         ${state.askedKaren ? (
-          state.karenNote ? '' : '<p class="waiting-note">Waiting for Karen’s reply.</p>'
-        ) : button('Ask Karen', 'ask-karen', 'outline ask-karen')}
-        ${button('Decline', 'decline', 'danger')}
-        ${button('Allow retry', 'confirm-approval')}
+          state.karenNote ? '' : '<p class="waiting-note">正在等王阿姨回复。</p>'
+        ) : button('问问王阿姨', 'ask-karen', 'outline ask-karen')}
+        ${button('拒绝付款', 'decline', 'danger')}
+        ${button('同意重试', 'confirm-approval')}
       </div>` : ''}
     </article>`;
 }
@@ -394,9 +392,9 @@ function render({ focus = false, resetScroll = false } = {}) {
   }
 
   const emilyLink = document.querySelector('#role-emily');
-  const pending = state.tollStatus === 'pending';
+  const pending = state.deliveryStatus === 'pending';
   emilyLink.querySelector('.role-dot').hidden = !pending;
-  if (pending) emilyLink.setAttribute('aria-label', 'Emily, payment awaiting review');
+  if (pending) emilyLink.setAttribute('aria-label', '女儿小雨，有一笔付款待确认');
   else emilyLink.removeAttribute('aria-label');
 
   const textWasOpen = screen.querySelector('.original')?.open;
@@ -419,11 +417,11 @@ function applyRoute(focus) {
   const [name, next] = location.hash.slice(1).split('/');
   const role = name === 'emily' ? 'emily' : 'karen';
   let view = next && Object.hasOwn(views[role], next) ? next : 'home';
-  if (role === 'emily' && view === 'review' && state.tollStatus === 'idle') {
+  if (role === 'emily' && view === 'review' && state.deliveryStatus === 'idle') {
     history.replaceState(null, '', '#emily');
     view = 'home';
   }
-  if (view === 'checkout' && state.tollStatus !== 'ready') {
+  if (view === 'checkout' && state.deliveryStatus !== 'ready') {
     history.replaceState(null, '', '#karen/browser');
     view = 'browser';
   }
@@ -446,12 +444,12 @@ function openDialog(title, messageText, graphic, actionsHtml) {
 }
 
 async function moveRequest(from, status) {
-  await changeState(current => from.includes(current.tollStatus) ? { tollStatus: status } : null);
+  await changeState(current => from.includes(current.deliveryStatus) ? { deliveryStatus: status } : null);
   if (dialog.open) dialog.close();
   render({ focus: true, resetScroll: true });
   announcement.textContent = route.role === 'emily'
-    ? outcomes[state.tollStatus]?.familyStatus ?? ''
-    : outcomes[state.tollStatus]?.text ?? '';
+    ? outcomes[state.deliveryStatus]?.familyStatus ?? ''
+    : outcomes[state.deliveryStatus]?.text ?? '';
 }
 
 const actions = {
@@ -460,53 +458,53 @@ const actions = {
     lastRoute.emily = '#emily';
     history.replaceState(null, '', '#karen');
     applyRoute(true);
-    announcement.textContent = 'Demo reset.';
+    announcement.textContent = '演示已重置。';
   },
   async 'pay-wallet'() {
     await changeState(current => current.walletPaid ? null : { walletPaid: true });
     render({ focus: true });
   },
-  async 'pay-toll'() {
+  async 'pay-delivery'() {
     const retry = route.view === 'checkout';
     const changed = await changeState(current => {
-      if (current.tollStatus === 'ready' && retry) return { tollStatus: 'paid' };
-      if (current.tollStatus !== 'idle') return null;
+      if (current.deliveryStatus === 'ready' && retry) return { deliveryStatus: 'paid' };
+      if (current.deliveryStatus !== 'idle') return null;
 
-      const requiresReview = toll.card === protectedCard && toll.domain !== toll.officialDomain;
-      return { tollStatus: requiresReview ? 'pending' : 'paid' };
+      const requiresReview = delivery.card === protectedCard && delivery.domain !== delivery.officialDomain;
+      return { deliveryStatus: requiresReview ? 'pending' : 'paid' };
     });
-    if (state.tollStatus === 'paid' && route.view === 'checkout') {
+    if (state.deliveryStatus === 'paid' && route.view === 'checkout') {
       history.replaceState(null, '', '#karen/browser');
       applyRoute(true);
     } else {
       render({ focus: true });
     }
-    if (changed && state.tollStatus === 'pending' && route.role === 'karen' && route.view === 'browser') {
-      openDialog('Payment paused', 'No money was sent. Emily has been notified.', 'shield', button('OK', 'close-dialog'));
+    if (changed && state.deliveryStatus === 'pending' && route.role === 'karen' && route.view === 'browser') {
+      openDialog('付款已暂停', '尚未扣款。已通知小雨。', 'shield', button('知道了', 'close-dialog'));
     }
   },
   'close-dialog'() { dialog.close(); },
   'review-arrangement'() {
-    openDialog('Review arrangement',
-      'Think Twice checks payments made with your Think Twice Card. For a paused payment, Emily sees the payee, amount, purpose, risk details and related text message. She also sees any note you choose to send.',
-      'shield', button('Done', 'close-dialog'));
+    openDialog('家人协助说明',
+      '只有使用三思卡的付款才会触发这项保护。付款暂停后，小雨能看到收款方、金额、用途、风险提示和这笔付款相关的短信。您主动发送的说明也会分享给小雨。',
+      'shield', button('完成', 'close-dialog'));
   },
   'confirm-approval'() {
-    openDialog('Allow Karen to try again?',
-      `Karen can make one payment of ${toll.amount} at checkout. No money will be sent now.`, 'check',
-      button('Back', 'close-dialog', 'outline') + button('Allow retry', 'approve'));
+    openDialog('同意王阿姨重新付款吗？',
+      `王阿姨可以回到付款页重新支付 ${delivery.amount}，仅限一次。此操作不会扣款。`, 'check',
+      button('返回', 'close-dialog', 'outline') + button('同意重试', 'approve'));
   },
   'confirm-cancel'() {
-    openDialog('Cancel this request?',
-      'This closes Emily’s review. No money will be sent.', 'stop',
-      button('Keep request', 'close-dialog', 'outline') + button('Cancel request', 'cancel-request', 'danger'));
+    openDialog('取消这笔付款请求吗？',
+      '取消后，小雨无需再确认。这笔钱不会扣除。', 'stop',
+      button('继续等待', 'close-dialog', 'outline') + button('取消付款请求', 'cancel-request', 'danger'));
   },
   async 'ask-karen'() {
-    const changed = await changeState(current => current.tollStatus === 'pending' && !current.askedKaren
+    const changed = await changeState(current => current.deliveryStatus === 'pending' && !current.askedKaren
       ? { askedKaren: true }
       : null);
     render({ focus: true });
-    if (changed) announcement.textContent = 'Question sent to Karen.';
+    if (changed) announcement.textContent = '已向王阿姨发送问题。';
   },
   approve() { return moveRequest(['pending'], 'ready'); },
   decline() { return moveRequest(['pending'], 'declined'); },
@@ -531,9 +529,9 @@ screen.addEventListener('submit', async (event) => {
   }
 
   const changed = await changeState(current =>
-    current.tollStatus === 'pending' && current.askedKaren && !current.karenNote ? { karenNote: note } : null);
+    current.deliveryStatus === 'pending' && current.askedKaren && !current.karenNote ? { karenNote: note } : null);
   render({ focus: true });
-  if (changed) announcement.textContent = 'Note sent to Emily.';
+  if (changed) announcement.textContent = '说明已发给小雨。';
 });
 
 screen.addEventListener('change', async (event) => {
@@ -554,26 +552,26 @@ window.addEventListener('storage', (event) => {
   if (event.key !== storageKey) return;
   const previous = state;
   state = readState() ?? { ...initialState };
-  if (state.tollStatus !== previous.tollStatus) {
+  if (state.deliveryStatus !== previous.deliveryStatus) {
     if (dialog.open) dialog.close();
-    if ((route.view === 'review' && state.tollStatus === 'idle') ||
-        (route.view === 'checkout' && state.tollStatus !== 'ready')) {
+    if ((route.view === 'review' && state.deliveryStatus === 'idle') ||
+        (route.view === 'checkout' && state.deliveryStatus !== 'ready')) {
       applyRoute(false);
     } else {
       render();
     }
-    if (state.tollStatus === 'pending' && route.role === 'emily') {
-      announcement.textContent = 'Karen’s payment was paused.';
+    if (state.deliveryStatus === 'pending' && route.role === 'emily') {
+      announcement.textContent = '王阿姨的一笔付款已暂停。';
     } else {
-      const outcome = outcomes[state.tollStatus];
+      const outcome = outcomes[state.deliveryStatus];
       announcement.textContent = route.role === 'emily' ? outcome?.familyStatus ?? '' : outcome?.text ?? outcome?.title ?? '';
     }
   } else if (state.askedKaren !== previous.askedKaren || state.karenNote !== previous.karenNote) {
     render();
     if (route.role === 'karen' && state.askedKaren && !state.karenNote) {
-      announcement.textContent = 'Emily asked for details.';
+      announcement.textContent = '小雨想了解这笔付款。';
     } else if (route.role === 'emily' && state.karenNote) {
-      announcement.textContent = 'Karen sent a note.';
+      announcement.textContent = '王阿姨发来了说明。';
     }
   } else if (state.textSize !== previous.textSize ||
     (route.role === 'karen' && (state.walletPaid !== previous.walletPaid || state.messageRead !== previous.messageRead))) {

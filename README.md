@@ -1,12 +1,10 @@
-# Think Twice
+# 三思支付
 
-[Open the prototype](https://think-twice-theta.vercel.app)
+[打开中文版原型](https://think-twice-theta.vercel.app/)
 
-Both cases use the Think Twice Card ending in 4821.
+- **正常付款**：王阿姨在邻里超市结账。打开钱包，使用三思卡碰一碰支付 ¥36.80，立即看到收据。
+- **可疑付款**：王阿姨收到一条快递补缴短信，点击链接并尝试支付 ¥8.80。付款暂停后，女儿小雨可以查看风险原因、询问详情、同意重试或拒绝。只有王阿姨回到付款页重新支付，款项才会完成。
 
-- **Routine payment.** Karen → Wallet → Tap to pay at Oak Market. The $18.42 payment completes immediately and Emily receives no alert.
-- **Suspicious payment.** Karen → Messages → open the thread → open the link → Pay $12.75. Think Twice pauses the payment. Emily can inspect the evidence, ask Karen for more information, allow one retry, or decline. Approval alone does not send money. Karen can return to checkout and complete the payment herself or cancel the request.
+顶部可切换两个角色，右上角按钮可重置演示。两个角色在同一浏览器中共享状态。支付和提醒均为模拟，案例使用虚构名称和网址。
 
-Karen’s Settings includes three text sizes and the review arrangement, which explains what Emily can see. The reset button clears the demo. Both roles share state in the same browser profile, including across tabs. Payments, risk detection, and notifications are simulated. All names, phone numbers, and domains in the scenarios are fictional.
-
-Run locally with `python3 -m http.server 8080 --directory public`.
+本地运行：`python3 -m http.server 8080 --directory public`。
